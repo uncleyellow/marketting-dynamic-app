@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard · MarketPilot</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.7.7/axios.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="assets/css/style.css" />
+<script>window.APP_CONFIG = { API_BASE_URL: 'http://localhost:5000/api' };</script>
+</head>
+<body>
+<script src="assets/js/theme.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/layout.js"></script>
+
+<script>
+  const user = requireAuth();
+</script>
+
+<script>
+  renderLayout('dashboard');
+  setPageTitle('Dashboard');
+</script>
+
+<template id="mainTpl">
+  <div class="space-y-6">
+    <!-- KPI cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="kpiCards"></div>
+
+    <!-- Charts row 1 -->
+    <div class="grid lg:grid-cols-3 gap-4">
+      <div class="card p-4 lg:col-span-2">
+        <h3 class="font-display font-semibold mb-3">Lượt xem theo ngày</h3>
+        <div id="chartViews"></div>
+      </div>
+      <div class="card p-4">
+        <h3 class="font-display font-semibold mb-3">Social Reach theo nền tảng</h3>
+        <div id="chartReach"></div>
+      </div>
+    </div>
+
+    <!-- Charts row 2 -->
+    <div class="grid lg:grid-cols-2 gap-4">
+      <div class="card p-4">
+        <h3 class="font-display font-semibold mb-3">SEO Traffic</h3>
+        <div id="chartSeo"></div>
+      </div>
+      <div class="card p-4">
+        <h3 class="font-display font-semibold mb-3">Conversion theo Campaign</h3>
+        <div id="chartConversion"></div>
+      </div>
+    </div>
+
+    <!-- Realtime widgets -->
+    <div>
+      <h3 class="font-display font-semibold mb-3">Realtime Activity</h3>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="realtimeWidgets"></div>
+    </div>
+
+    <!-- Top posts / campaigns / activities -->
+    <div class="grid lg:grid-cols-3 gap-4">
+      <div class="card p-4">
+        <h3 class="font-display font-semibold mb-3">Top Posts</h3>
+        <div id="topPosts" class="space-y-3 text-sm"></div>
+      </div>
+      <div class="card p-4">
+        <h3 class="font-display font-semibold mb-3">Top Campaigns</h3>
+        <div id="topCampaigns" class="space-y-3 text-sm"></div>
+      </div>
+      <div class="card p-4">
+        <h3 class="font-display font-semibold mb-3">Recent Activities</h3>
+        <div id="recentActivities" class="space-y-3 text-sm"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+document.getElementById('mainContent').innerHTML = document.getElementById('mainTpl').innerHTML;
+refreshIcons();
+
+const platformColors = { facebook: '#3b82f6', tiktok: '#111827', zalo: '#0ea5e9', instagram: '#db2777', messenger: '#6366f1' };
+
+function kpiCard(icon, label, value, color) {
+  return `<div class="card p-4 flex items-center gap-3">
+    <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style="background:${color}22">
+      <i data-lucide="${icon}" class="w-5 h-5" style="color:${color}"></i>
+    </div>
+    <div class="min-w-0">
+      <div class="text-xs text-muted">${label}</div>
+      <div class="font-display font-bold text-lg">${value}</div>
+    </div>
+  </div>`;
+}
+
+async function loadSummary() {
+  try {
+    const { data } = await api.get('/dashboard/summary');
+    const s = data.data;
+    document.getElementById('kpiCards').innerHTML = [
+      kpiCard('file-text', 'Tổng số bài đăng', s.totalPosts, '#5b5bf6'),
+      kpiCard('eye', 'Tổng lượt xem', s.totalViews.toLocaleString(), '#12b3a8'),
+      kpiCard('heart', 'Tổng tương tác', s.totalEngagement.toLocaleString(), '#f0466e'),
+      kpiCard('megaphone', 'Tổng chiến dịch', s.totalCampaigns, '#f5a524'),
+    ].join('');
+    refreshIcons();
+  } catch (err) { console.error(err); }
+}
+
+async function loadCharts() {
+  try {
+    const { data } = await api.get('/dashboard/charts');
+    const c = data.data;
+    const textColor = getComputedStyle(document.documentElement).getPropertyValue('--text-muted');
+
+    new ApexCharts(document.querySelector('#chartViews'), {
+      chart: { type: 'area', height: 260, toolbar: { show: false } },
+      series: [{ name: 'Lượt xem', data: c.viewsByDay.map(d => d.views) }],
+      xaxis: { categories: c.viewsByDay.map(d => d.date.slice(5)) },
+      colors: ['#5b5bf6'], stroke: { curve: 'smooth', width: 2 },
+      dataLabels: { enabled: false },
+    }).render();
+
+    new ApexCharts(document.querySelector('#chartReach'), {
+      chart: { type: 'donut', height: 260 },
+      series: c.socialReach.map(r => r.reach || 1),
+      labels: c.socialReach.map(r => r.platform),
+      colors: c.socialReach.map(r => platformColors[r.platform] || '#999'),
+      legend: { position: 'bottom' },
+    }).render();
+
+    new ApexCharts(document.querySelector('#chartSeo'), {
+      chart: { type: 'line', height: 260, toolbar: { show: false } },
+      series: [{ name: 'Organic Traffic', data: c.seoTraffic.map(r => r.traffic) }],
+      xaxis: { categories: c.seoTraffic.map(r => r.date) },
+      colors: ['#12b3a8'], stroke: { curve: 'smooth', width: 2 },
+    }).render();
+
+    new ApexCharts(document.querySelector('#chartConversion'), {
+      chart: { type: 'bar', height: 260, toolbar: { show: false } },
+      series: [{ name: 'Conversions', data: c.conversion.map(r => r.conversions) }],
+      xaxis: { categories: c.conversion.map(r => r.name) },
+      colors: ['#f5a524'], plotOptions: { bar: { borderRadius: 6 } },
+    }).render();
+  } catch (err) { console.error(err); }
+}
+
+async function loadRealtime() {
+  try {
+    const { data } = await api.get('/dashboard/realtime');
+    document.getElementById('realtimeWidgets').innerHTML = data.data.map(p => `
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-medium capitalize">${p.platform}</span>
+          <span class="badge badge-success">● live</span>
+        </div>
+        <div class="text-2xl font-display font-bold">${p.activeNow}</div>
+        <div class="text-xs text-muted">đang tương tác · ${p.totalViews.toLocaleString()} views / ${p.totalPosts} bài</div>
+      </div>`).join('');
+  } catch (err) { console.error(err); }
+}
+
+async function loadTopLists() {
+  try {
+    const [posts, campaigns, activities] = await Promise.all([
+      api.get('/dashboard/top-posts'), api.get('/dashboard/top-campaigns'), api.get('/dashboard/recent-activities'),
+    ]);
+    document.getElementById('topPosts').innerHTML = posts.data.data.map(p => `
+      <div class="flex justify-between items-center border-b border-[var(--border)] pb-2">
+        <span class="truncate mr-2">${p.title || p.content?.slice(0,30) || '(không tiêu đề)'}</span>
+        <span class="badge badge-neutral">${p.engagement}</span>
+      </div>`).join('') || '<p class="text-muted">Chưa có dữ liệu</p>';
+
+    document.getElementById('topCampaigns').innerHTML = campaigns.data.data.map(c => `
+      <div class="flex justify-between items-center border-b border-[var(--border)] pb-2">
+        <span class="truncate mr-2">${c.name}</span>
+        <span class="badge badge-success">${c.conversions || 0} conv.</span>
+      </div>`).join('') || '<p class="text-muted">Chưa có dữ liệu</p>';
+
+    document.getElementById('recentActivities').innerHTML = activities.data.data.map(a => `
+      <div class="border-b border-[var(--border)] pb-2">
+        <div class="font-medium">${a.action} · ${a.module}</div>
+        <div class="text-muted text-xs">${a.description || ''} — ${new Date(a.createdAt).toLocaleString()}</div>
+      </div>`).join('') || '<p class="text-muted">Chưa có hoạt động</p>';
+  } catch (err) { console.error(err); }
+}
+
+loadSummary(); loadCharts(); loadRealtime(); loadTopLists();
+setInterval(loadRealtime, 15000);
+</script>
+</body>
+</html>

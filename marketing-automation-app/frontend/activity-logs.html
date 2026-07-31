@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Activity Logs · MarketPilot</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.7.7/axios.min.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="assets/css/style.css" />
+<script>window.APP_CONFIG = { API_BASE_URL: 'http://localhost:5000/api' };</script>
+</head>
+<body>
+<script src="assets/js/theme.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/layout.js"></script>
+<script>
+  const user = requireRole('Admin','Manager');
+  renderLayout('activity'); setPageTitle('Activity Logs');
+</script>
+
+<template id="mainTpl">
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+      <h3 class="font-display font-semibold">Nhật ký hoạt động hệ thống</h3>
+      <input id="moduleFilter" class="input px-3 py-1.5 text-sm" placeholder="Lọc theo module (Posts, Users...)" />
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="text-left text-muted border-b border-[var(--border)]">
+          <tr><th class="py-2 pr-4">Thời gian</th><th class="py-2 pr-4">Hành động</th><th class="py-2 pr-4">Module</th><th class="py-2 pr-4">Mô tả</th><th class="py-2">IP</th></tr>
+        </thead>
+        <tbody id="logsBody"></tbody>
+      </table>
+    </div>
+  </div>
+</template>
+
+<script>
+document.getElementById('mainContent').innerHTML = document.getElementById('mainTpl').innerHTML;
+
+async function loadLogs() {
+  const moduleName = document.getElementById('moduleFilter').value;
+  const { data } = await api.get('/activities', { params: { module: moduleName } });
+  document.getElementById('logsBody').innerHTML = data.data.map(a => `
+    <tr class="border-b border-[var(--border)]">
+      <td class="py-2 pr-4 whitespace-nowrap">${new Date(a.createdAt).toLocaleString()}</td>
+      <td class="py-2 pr-4"><span class="badge badge-neutral">${a.action}</span></td>
+      <td class="py-2 pr-4">${a.module}</td>
+      <td class="py-2 pr-4">${a.description||''}</td>
+      <td class="py-2">${a.ipAddress||''}</td>
+    </tr>`).join('') || '<tr><td colspan="5" class="text-muted py-4">Chưa có hoạt động nào</td></tr>';
+}
+document.getElementById('moduleFilter').addEventListener('input', loadLogs);
+loadLogs();
+</script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Social Accounts · MarketPilot</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.7.7/axios.min.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="assets/css/style.css" />
+<script>window.APP_CONFIG = { API_BASE_URL: 'http://localhost:5000/api' };</script>
+</head>
+<body>
+<script src="assets/js/theme.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/layout.js"></script>
+<script>
+  const user = requireRole('Admin','Manager');
+  renderLayout('social'); setPageTitle('Social Accounts');
+</script>
+
+<template id="mainTpl">
+  <div class="grid lg:grid-cols-5 gap-6">
+    <div class="lg:col-span-2 card p-5 h-fit">
+      <h3 class="font-display font-semibold mb-4">Kết nối tài khoản mới</h3>
+      <form id="connectForm" class="space-y-3">
+        <select id="platform" class="input w-full px-3 py-2.5">
+          <option value="facebook">Facebook</option>
+          <option value="tiktok">TikTok</option>
+          <option value="zalo">Zalo</option>
+          <option value="instagram">Instagram</option>
+          <option value="messenger">Messenger</option>
+        </select>
+        <input id="accountName" required class="input w-full px-3 py-2.5" placeholder="Tên tài khoản / Fanpage" />
+        <input id="accountId" class="input w-full px-3 py-2.5" placeholder="Account/Page ID" />
+        <input id="accessToken" class="input w-full px-3 py-2.5" placeholder="Access Token" />
+        <input id="pageId" class="input w-full px-3 py-2.5" placeholder="Page ID (nếu có)" />
+        <button class="btn-primary w-full py-2.5">Kết nối</button>
+      </form>
+      <p class="text-xs text-muted mt-3">Token được lấy từ Facebook/TikTok/Zalo/Instagram Developer Console, cấu hình App ID/Secret trong file .env backend.</p>
+    </div>
+
+    <div class="lg:col-span-3 card p-5">
+      <h3 class="font-display font-semibold mb-4">Trạng thái cấu hình ENV theo nền tảng</h3>
+      <div id="configStatus" class="grid grid-cols-2 gap-3 mb-6"></div>
+
+      <h3 class="font-display font-semibold mb-4">Tài khoản đã kết nối</h3>
+      <div id="accountsList" class="space-y-2"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+document.getElementById('mainContent').innerHTML = document.getElementById('mainTpl').innerHTML;
+
+document.getElementById('connectForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await api.post('/social-accounts', {
+    platform: platform.value, accountName: accountName.value, accountId: accountId.value,
+    accessToken: accessToken.value, pageId: pageId.value,
+  });
+  e.target.reset();
+  loadAccounts();
+});
+
+async function loadConfigStatus() {
+  const { data } = await api.get('/social-accounts/config-status');
+  document.getElementById('configStatus').innerHTML = Object.entries(data.data).map(([platform, ok]) => `
+    <div class="border border-[var(--border)] rounded-xl p-3 flex items-center justify-between">
+      <span class="capitalize">${platform}</span>
+      <span class="badge ${ok ? 'badge-success' : 'badge-danger'}">${ok ? 'Đã cấu hình' : 'Chưa cấu hình'}</span>
+    </div>`).join('');
+}
+
+async function loadAccounts() {
+  const { data } = await api.get('/social-accounts');
+  document.getElementById('accountsList').innerHTML = data.data.map(a => `
+    <div class="border border-[var(--border)] rounded-xl p-3 flex justify-between items-center">
+      <div><div class="font-medium capitalize">${a.platform} · ${a.accountName}</div><div class="text-xs text-muted">${a.accountId||''}</div></div>
+      <div class="flex items-center gap-2">
+        <span class="badge ${a.connected ? 'badge-success' : 'badge-neutral'}">${a.connected ? 'Connected' : 'Not set'}</span>
+        <button onclick="disconnect('${a.id}')" class="btn-ghost text-xs px-2 py-1">Ngắt kết nối</button>
+      </div>
+    </div>`).join('') || '<p class="text-muted text-sm">Chưa có tài khoản nào được kết nối</p>';
+}
+async function disconnect(id){ if(!confirm('Ngắt kết nối tài khoản này?'))return; await api.delete(`/social-accounts/${id}`); loadAccounts(); }
+
+loadConfigStatus(); loadAccounts();
+</script>
+</body>
+</html>

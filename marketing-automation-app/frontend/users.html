@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>User Management · MarketPilot</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.7.7/axios.min.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="assets/css/style.css" />
+<script>window.APP_CONFIG = { API_BASE_URL: 'http://localhost:5000/api' };</script>
+</head>
+<body>
+<script src="assets/js/theme.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/layout.js"></script>
+<script>
+  const user = requireRole('Admin');
+  renderLayout('users'); setPageTitle('User Management');
+</script>
+
+<template id="mainTpl">
+  <div class="grid lg:grid-cols-5 gap-6">
+    <div class="lg:col-span-2 card p-5 h-fit">
+      <h3 class="font-display font-semibold mb-4">Tạo tài khoản mới</h3>
+      <form id="createForm" class="space-y-3">
+        <input id="name" required class="input w-full px-3 py-2.5" placeholder="Họ tên" />
+        <input id="email" type="email" required class="input w-full px-3 py-2.5" placeholder="Email" />
+        <input id="password" type="password" required minlength="6" class="input w-full px-3 py-2.5" placeholder="Mật khẩu tạm" />
+        <select id="role" class="input w-full px-3 py-2.5">
+          <option value="Editor">Editor</option>
+          <option value="Manager">Manager</option>
+          <option value="Admin">Admin</option>
+        </select>
+        <button class="btn-primary w-full py-2.5">Tạo tài khoản</button>
+      </form>
+    </div>
+    <div class="lg:col-span-3 card p-5">
+      <h3 class="font-display font-semibold mb-4">Danh sách người dùng</h3>
+      <div id="usersList" class="space-y-2"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+document.getElementById('mainContent').innerHTML = document.getElementById('mainTpl').innerHTML;
+
+document.getElementById('createForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    await api.post('/auth/register', { name: name.value, email: email.value, password: password.value, role: role.value });
+    e.target.reset();
+    loadUsers();
+  } catch (err) { alert(err.response?.data?.message || 'Lỗi tạo tài khoản'); }
+});
+
+async function loadUsers() {
+  const { data } = await api.get('/users');
+  document.getElementById('usersList').innerHTML = data.data.map(u => `
+    <div class="border border-[var(--border)] rounded-xl p-3 flex justify-between items-center">
+      <div>
+        <div class="font-medium">${u.name} <span class="text-xs text-muted">(${u.email})</span></div>
+        <div class="text-xs text-muted">Trạng thái: ${u.status}</div>
+      </div>
+      <div class="flex items-center gap-2">
+        <select class="input px-2 py-1 text-xs" onchange="updateRole('${u.id}', this.value)">
+          ${['Editor','Manager','Admin'].map(r => `<option value="${r}" ${r===u.role?'selected':''}>${r}</option>`).join('')}
+        </select>
+        <button onclick="toggleStatus('${u.id}','${u.status}')" class="btn-ghost text-xs px-2 py-1">${u.status==='active'?'Vô hiệu hóa':'Kích hoạt'}</button>
+        <button onclick="deleteUser('${u.id}')" class="btn-ghost text-xs px-2 py-1">Xóa</button>
+      </div>
+    </div>`).join('');
+}
+async function updateRole(id, role){ await api.put(`/users/${id}`, { role }); loadUsers(); }
+async function toggleStatus(id, current){ await api.put(`/users/${id}`, { status: current==='active'?'inactive':'active' }); loadUsers(); }
+async function deleteUser(id){ if(!confirm('Xóa người dùng này?'))return; await api.delete(`/users/${id}`); loadUsers(); }
+loadUsers();
+</script>
+</body>
+</html>

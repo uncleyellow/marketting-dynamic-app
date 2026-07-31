@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Notifications · MarketPilot</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.7.7/axios.min.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="assets/css/style.css" />
+<script>window.APP_CONFIG = { API_BASE_URL: 'http://localhost:5000/api' };</script>
+</head>
+<body>
+<script src="assets/js/theme.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/layout.js"></script>
+<script>
+  const user = requireAuth();
+  renderLayout('notifications'); setPageTitle('Notifications');
+</script>
+
+<template id="mainTpl">
+  <div class="card p-5 max-w-2xl">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="font-display font-semibold">Thông báo của bạn</h3>
+      <button onclick="loadNotifications()" class="btn-ghost text-xs px-3 py-1.5">Làm mới</button>
+    </div>
+    <div id="notifList" class="space-y-2"></div>
+  </div>
+</template>
+
+<script>
+document.getElementById('mainContent').innerHTML = document.getElementById('mainTpl').innerHTML;
+
+async function loadNotifications() {
+  const { data } = await api.get('/notifications');
+  document.getElementById('notifList').innerHTML = data.data.map(n => `
+    <div class="border border-[var(--border)] rounded-xl p-3 flex justify-between items-start ${n.isRead==='true' ? 'opacity-60' : ''}">
+      <div>
+        <div class="font-medium">${n.title}</div>
+        <div class="text-sm text-muted">${n.message}</div>
+        <div class="text-xs text-muted mt-1">${new Date(n.createdAt).toLocaleString()}</div>
+      </div>
+      <div class="flex gap-2 shrink-0">
+        ${n.isRead !== 'true' ? `<button onclick="markRead('${n.id}')" class="btn-ghost text-xs px-2 py-1">Đánh dấu đã đọc</button>` : ''}
+        <button onclick="removeNotif('${n.id}')" class="btn-ghost text-xs px-2 py-1">Xóa</button>
+      </div>
+    </div>`).join('') || '<p class="text-muted text-sm">Không có thông báo nào</p>';
+}
+async function markRead(id){ await api.put(`/notifications/${id}/read`); loadNotifications(); }
+async function removeNotif(id){ await api.delete(`/notifications/${id}`); loadNotifications(); }
+loadNotifications();
+</script>
+</body>
+</html>

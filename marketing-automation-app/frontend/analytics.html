@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Analytics · MarketPilot</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.7.7/axios.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="assets/css/style.css" />
+<script>window.APP_CONFIG = { API_BASE_URL: 'http://localhost:5000/api' };</script>
+</head>
+<body>
+<script src="assets/js/theme.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/layout.js"></script>
+<script>
+  const user = requireAuth();
+  renderLayout('analytics'); setPageTitle('Analytics');
+</script>
+
+<template id="mainTpl">
+  <div class="space-y-6">
+    <div class="card p-4">
+      <h3 class="font-display font-semibold mb-3">Lượt xem theo ngày (14 ngày)</h3>
+      <div id="chartViews"></div>
+    </div>
+    <div class="grid lg:grid-cols-2 gap-6">
+      <div class="card p-4">
+        <h3 class="font-display font-semibold mb-3">Social Reach theo nền tảng</h3>
+        <div id="chartReach"></div>
+      </div>
+      <div class="card p-4">
+        <h3 class="font-display font-semibold mb-3">Conversion theo Campaign</h3>
+        <div id="chartConversion"></div>
+      </div>
+    </div>
+    <div class="card p-4">
+      <h3 class="font-display font-semibold mb-3">SEO Organic Traffic & Vị trí trung bình</h3>
+      <div id="chartSeo"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+document.getElementById('mainContent').innerHTML = document.getElementById('mainTpl').innerHTML;
+const platformColors = { facebook: '#3b82f6', tiktok: '#111827', zalo: '#0ea5e9', instagram: '#db2777', messenger: '#6366f1' };
+
+async function load() {
+  const { data } = await api.get('/dashboard/charts');
+  const c = data.data;
+
+  new ApexCharts(document.querySelector('#chartViews'), {
+    chart: { type: 'bar', height: 280, toolbar: { show: false } },
+    series: [{ name: 'Lượt xem', data: c.viewsByDay.map(d => d.views) }],
+    xaxis: { categories: c.viewsByDay.map(d => d.date) },
+    colors: ['#5b5bf6'], plotOptions: { bar: { borderRadius: 5, columnWidth: '50%' } },
+  }).render();
+
+  new ApexCharts(document.querySelector('#chartReach'), {
+    chart: { type: 'pie', height: 280 },
+    series: c.socialReach.map(r => r.reach || 1),
+    labels: c.socialReach.map(r => r.platform),
+    colors: c.socialReach.map(r => platformColors[r.platform] || '#999'),
+  }).render();
+
+  new ApexCharts(document.querySelector('#chartConversion'), {
+    chart: { type: 'bar', height: 280, toolbar: { show: false } },
+    series: [{ name: 'Conversions', data: c.conversion.map(r => r.conversions) }, { name: 'Spend', data: c.conversion.map(r => r.spend) }],
+    xaxis: { categories: c.conversion.map(r => r.name) },
+    colors: ['#5b5bf6', '#f5a524'],
+  }).render();
+
+  new ApexCharts(document.querySelector('#chartSeo'), {
+    chart: { type: 'line', height: 280, toolbar: { show: false } },
+    series: [
+      { name: 'Organic Traffic', data: c.seoTraffic.map(r => r.traffic) },
+      { name: 'Avg. Position', data: c.seoTraffic.map(r => r.avgPosition) },
+    ],
+    xaxis: { categories: c.seoTraffic.map(r => r.date) },
+    colors: ['#12b3a8', '#f0466e'],
+  }).render();
+}
+load();
+</script>
+</body>
+</html>

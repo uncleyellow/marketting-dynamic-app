@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SEO Manager · MarketPilot</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.7.7/axios.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="assets/css/style.css" />
+<script>window.APP_CONFIG = { API_BASE_URL: 'http://localhost:5000/api' };</script>
+</head>
+<body>
+<script src="assets/js/theme.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/layout.js"></script>
+<script>
+  const user = requireAuth();
+  renderLayout('seo'); setPageTitle('SEO Manager');
+</script>
+
+<template id="mainTpl">
+  <div class="space-y-6">
+    <div class="grid lg:grid-cols-3 gap-6">
+      <div class="card p-5">
+        <h3 class="font-display font-semibold mb-3">Dự án SEO mới</h3>
+        <form id="projectForm" class="space-y-3">
+          <input id="pName" required class="input w-full px-3 py-2.5" placeholder="Tên dự án" />
+          <input id="pUrl" required class="input w-full px-3 py-2.5" placeholder="https://website.com" />
+          <input id="pCountry" class="input w-full px-3 py-2.5" placeholder="Quốc gia mục tiêu" />
+          <input id="pLang" class="input w-full px-3 py-2.5" placeholder="Ngôn ngữ (vi, en...)" />
+          <button class="btn-primary w-full py-2.5">Tạo dự án</button>
+        </form>
+      </div>
+      <div class="card p-5 lg:col-span-2">
+        <h3 class="font-display font-semibold mb-3">Dự án của bạn</h3>
+        <div id="projectsList" class="space-y-2"></div>
+      </div>
+    </div>
+
+    <div class="card p-5">
+      <h3 class="font-display font-semibold mb-3">SEO Traffic Report</h3>
+      <div id="seoChart"></div>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-6">
+      <div class="card p-5">
+        <h3 class="font-display font-semibold mb-3">Thêm từ khóa</h3>
+        <form id="keywordForm" class="space-y-3">
+          <select id="kwProject" class="input w-full px-3 py-2.5"></select>
+          <input id="kwKeyword" required class="input w-full px-3 py-2.5" placeholder="Từ khóa" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="kwVolume" type="number" class="input px-3 py-2.5" placeholder="Search volume" />
+            <input id="kwDifficulty" type="number" class="input px-3 py-2.5" placeholder="Difficulty" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="kwCurrent" type="number" class="input px-3 py-2.5" placeholder="Rank hiện tại" />
+            <input id="kwTarget" type="number" class="input px-3 py-2.5" placeholder="Rank mục tiêu" />
+          </div>
+          <input id="kwUrl" class="input w-full px-3 py-2.5" placeholder="URL landing page" />
+          <button class="btn-primary w-full py-2.5">Thêm từ khóa</button>
+        </form>
+      </div>
+      <div class="card p-5">
+        <h3 class="font-display font-semibold mb-3">Danh sách từ khóa</h3>
+        <div id="keywordsList" class="space-y-2 max-h-96 overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+document.getElementById('mainContent').innerHTML = document.getElementById('mainTpl').innerHTML;
+let projectsCache = [];
+
+document.getElementById('projectForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await api.post('/seo/projects', { name: pName.value, websiteUrl: pUrl.value, targetCountry: pCountry.value, targetLanguage: pLang.value });
+  e.target.reset();
+  loadProjects();
+});
+
+document.getElementById('keywordForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await api.post('/seo/keywords', {
+    projectId: kwProject.value, keyword: kwKeyword.value, searchVolume: kwVolume.value,
+    difficulty: kwDifficulty.value, currentRank: kwCurrent.value, targetRank: kwTarget.value, url: kwUrl.value,
+  });
+  e.target.reset();
+  loadKeywords();
+});
+
+async function loadProjects() {
+  const { data } = await api.get('/seo/projects');
+  projectsCache = data.data;
+  document.getElementById('projectsList').innerHTML = projectsCache.map(p => `
+    <div class="border border-[var(--border)] rounded-xl p-3 flex justify-between items-center">
+      <div><div class="font-medium">${p.name}</div><div class="text-xs text-muted">${p.websiteUrl}</div></div>
+      <span class="badge badge-success">${p.status}</span>
+    </div>`).join('') || '<p class="text-muted text-sm">Chưa có dự án SEO</p>';
+  document.getElementById('kwProject').innerHTML = projectsCache.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+}
+
+async function loadKeywords() {
+  const { data } = await api.get('/seo/keywords');
+  document.getElementById('keywordsList').innerHTML = data.data.map(k => `
+    <div class="border border-[var(--border)] rounded-xl p-2 text-sm flex justify-between">
+      <span>${k.keyword}</span>
+      <span class="text-muted">#${k.currentRank||'-'} → #${k.targetRank||'-'}</span>
+    </div>`).join('') || '<p class="text-muted text-sm">Chưa có từ khóa</p>';
+}
+
+async function loadSeoChart() {
+  const { data } = await api.get('/seo/reports');
+  new ApexCharts(document.querySelector('#seoChart'), {
+    chart: { type: 'area', height: 260, toolbar: { show: false } },
+    series: [{ name: 'Organic Traffic', data: data.data.map(r => Number(r.organicTraffic)||0) }],
+    xaxis: { categories: data.data.map(r => r.reportDate) },
+    colors: ['#12b3a8'], stroke: { curve: 'smooth', width: 2 },
+  }).render();
+}
+
+loadProjects(); loadKeywords(); loadSeoChart();
+</script>
+</body>
+</html>

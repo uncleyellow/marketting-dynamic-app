@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Campaigns · MarketPilot</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.7.7/axios.min.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="assets/css/style.css" />
+<script>window.APP_CONFIG = { API_BASE_URL: 'http://localhost:5000/api' };</script>
+</head>
+<body>
+<script src="assets/js/theme.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/layout.js"></script>
+<script>
+  const user = requireAuth();
+  renderLayout('campaigns'); setPageTitle('Campaigns');
+</script>
+
+<template id="mainTpl">
+  <div class="grid lg:grid-cols-5 gap-6">
+    <div class="lg:col-span-2 card p-5 h-fit">
+      <h3 class="font-display font-semibold mb-4">Tạo chiến dịch mới</h3>
+      <form id="campaignForm" class="space-y-3">
+        <input id="name" required class="input w-full px-3 py-2.5" placeholder="Tên chiến dịch" />
+        <textarea id="description" rows="3" class="input w-full px-3 py-2.5" placeholder="Mô tả"></textarea>
+        <input id="objective" class="input w-full px-3 py-2.5" placeholder="Mục tiêu (Awareness / Conversion...)" />
+        <input id="budget" type="number" class="input w-full px-3 py-2.5" placeholder="Ngân sách (VNĐ)" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="startDate" type="date" class="input px-3 py-2.5" />
+          <input id="endDate" type="date" class="input px-3 py-2.5" />
+        </div>
+        <input id="platforms" class="input w-full px-3 py-2.5" placeholder="Nền tảng (facebook,tiktok,...)" />
+        <select id="status" class="input w-full px-3 py-2.5">
+          <option value="planning">Đang lên kế hoạch</option>
+          <option value="active">Đang chạy</option>
+          <option value="paused">Tạm dừng</option>
+          <option value="completed">Hoàn thành</option>
+        </select>
+        <button class="btn-primary w-full py-2.5 font-medium">Tạo chiến dịch</button>
+      </form>
+    </div>
+    <div class="lg:col-span-3 card p-5">
+      <h3 class="font-display font-semibold mb-4">Danh sách chiến dịch</h3>
+      <div id="campaignsList" class="space-y-3"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+document.getElementById('mainContent').innerHTML = document.getElementById('mainTpl').innerHTML;
+
+document.getElementById('campaignForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await api.post('/campaigns', {
+    name: name.value, description: description.value, objective: objective.value,
+    budget: budget.value, startDate: startDate.value, endDate: endDate.value,
+    platforms: platforms.value, status: status.value,
+  });
+  e.target.reset();
+  loadCampaigns();
+});
+
+function statusBadge(s) {
+  const map = { active: 'badge-success', paused: 'badge-warn', completed: 'badge-neutral', planning: 'badge-neutral' };
+  return `<span class="badge ${map[s]||'badge-neutral'}">${s}</span>`;
+}
+
+async function loadCampaigns() {
+  const { data } = await api.get('/campaigns');
+  document.getElementById('campaignsList').innerHTML = data.data.map(c => `
+    <div class="border border-[var(--border)] rounded-xl p-3">
+      <div class="flex justify-between items-start">
+        <div>
+          <div class="font-medium">${c.name}</div>
+          <div class="text-sm text-muted">${c.description||''}</div>
+          <div class="text-xs text-muted mt-1">${c.startDate||''} → ${c.endDate||''} · Ngân sách: ${Number(c.budget||0).toLocaleString()}đ</div>
+        </div>
+        ${statusBadge(c.status)}
+      </div>
+      <div class="flex gap-4 mt-2 text-xs text-muted">
+        <span>Reach: ${c.reach||0}</span><span>Conversions: ${c.conversions||0}</span><span>Spend: ${c.spend||0}</span>
+      </div>
+      <button onclick="deleteCampaign('${c.id}')" class="btn-ghost text-xs px-3 py-1.5 mt-2">Xóa</button>
+    </div>`).join('') || '<p class="text-muted text-sm">Chưa có chiến dịch</p>';
+}
+async function deleteCampaign(id){ if(!confirm('Xóa chiến dịch?'))return; await api.delete(`/campaigns/${id}`); loadCampaigns(); }
+loadCampaigns();
+</script>
+</body>
+</html>

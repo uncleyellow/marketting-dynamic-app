@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Configuration · MarketPilot</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.7.7/axios.min.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="assets/css/style.css" />
+<script>window.APP_CONFIG = { API_BASE_URL: 'http://localhost:5000/api' };</script>
+</head>
+<body>
+<script src="assets/js/theme.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/layout.js"></script>
+<script>
+  const user = requireRole('Admin');
+  renderLayout('configuration'); setPageTitle('Configuration');
+</script>
+
+<template id="mainTpl">
+  <div class="grid lg:grid-cols-2 gap-6 max-w-4xl">
+    <div class="card p-5">
+      <h3 class="font-display font-semibold mb-3">Trạng thái kết nối nền tảng</h3>
+      <div id="configStatus" class="space-y-2"></div>
+      <p class="text-xs text-muted mt-4">Các giá trị App ID / Secret được cấu hình trực tiếp trong file <code>.env</code> ở backend (không hardcode). Sau khi chỉnh sửa .env, khởi động lại server để áp dụng.</p>
+    </div>
+    <div class="card p-5">
+      <h3 class="font-display font-semibold mb-3">Thông tin hệ thống</h3>
+      <ul class="text-sm space-y-2">
+        <li class="flex justify-between border-b border-[var(--border)] pb-2"><span class="text-muted">Database</span><span>Google Sheets API</span></li>
+        <li class="flex justify-between border-b border-[var(--border)] pb-2"><span class="text-muted">Media Storage</span><span>Cloudinary CDN</span></li>
+        <li class="flex justify-between border-b border-[var(--border)] pb-2"><span class="text-muted">Auth</span><span>JWT (Access + Refresh Token)</span></li>
+        <li class="flex justify-between"><span class="text-muted">Vai trò hỗ trợ</span><span>Admin, Manager, Editor</span></li>
+      </ul>
+    </div>
+  </div>
+</template>
+
+<script>
+document.getElementById('mainContent').innerHTML = document.getElementById('mainTpl').innerHTML;
+async function loadStatus() {
+  const { data } = await api.get('/social-accounts/config-status');
+  document.getElementById('configStatus').innerHTML = Object.entries(data.data).map(([p, ok]) => `
+    <div class="flex justify-between items-center border-b border-[var(--border)] pb-2">
+      <span class="capitalize">${p}</span>
+      <span class="badge ${ok ? 'badge-success' : 'badge-danger'}">${ok ? 'Đã cấu hình ENV' : 'Chưa cấu hình'}</span>
+    </div>`).join('');
+}
+loadStatus();
+</script>
+</body>
+</html>

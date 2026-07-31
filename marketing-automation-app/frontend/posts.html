@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Đăng tin · MarketPilot</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.7.7/axios.min.js"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<link rel="stylesheet" href="assets/css/style.css" />
+<script>window.APP_CONFIG = { API_BASE_URL: 'http://localhost:5000/api' };</script>
+</head>
+<body>
+<script src="assets/js/theme.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/auth.js"></script>
+<script src="assets/js/layout.js"></script>
+<script>
+  const user = requireAuth();
+  renderLayout('posts');
+  setPageTitle('Đăng tin');
+</script>
+
+<template id="mainTpl">
+  <div class="grid lg:grid-cols-5 gap-6">
+    <!-- Create Post Form -->
+    <div class="lg:col-span-2 card p-5 h-fit">
+      <h3 class="font-display font-semibold mb-4">Tạo bài đăng mới</h3>
+      <form id="postForm" class="space-y-4">
+        <div>
+          <label class="text-sm font-medium block mb-1">Loại bài đăng</label>
+          <select id="postType" class="input w-full px-3 py-2.5">
+            <option value="text">Chỉ text</option>
+            <option value="text_images">Text + nhiều ảnh</option>
+            <option value="text_videos">Text + nhiều video</option>
+            <option value="text_media">Text + ảnh + video</option>
+            <option value="link">Link bài viết</option>
+            <option value="hashtag">Hashtag</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-sm font-medium block mb-1">Tiêu đề</label>
+          <input id="title" class="input w-full px-3 py-2.5" placeholder="Tiêu đề bài đăng (tuỳ chọn)" />
+        </div>
+
+        <div>
+          <label class="text-sm font-medium block mb-1">Nội dung</label>
+          <textarea id="content" rows="4" class="input w-full px-3 py-2.5" placeholder="Nội dung bài đăng..."></textarea>
+        </div>
+
+        <div id="linkField" class="hidden">
+          <label class="text-sm font-medium block mb-1">Link bài viết</label>
+          <input id="linkUrl" class="input w-full px-3 py-2.5" placeholder="https://..." />
+        </div>
+
+        <div>
+          <label class="text-sm font-medium block mb-1">Hashtag (cách nhau bởi dấu phẩy)</label>
+          <input id="hashtags" class="input w-full px-3 py-2.5" placeholder="#marketing, #sale, #2026" />
+        </div>
+
+        <div id="mediaField">
+          <label class="text-sm font-medium block mb-1">Ảnh / Video (chọn nhiều)</label>
+          <input id="mediaFiles" type="file" multiple accept="image/*,video/*" class="input w-full px-3 py-2" />
+          <p class="text-xs text-muted mt-1">Tự động tải lên Cloudinary khi lưu.</p>
+        </div>
+
+        <div>
+          <label class="text-sm font-medium block mb-2">Chọn nền tảng đăng</label>
+          <div class="flex flex-wrap gap-2" id="platformChecks">
+            ${''}
+          </div>
+        </div>
+
+        <div>
+          <label class="text-sm font-medium block mb-1">Trạng thái</label>
+          <select id="status" class="input w-full px-3 py-2.5">
+            <option value="draft">Lưu nháp</option>
+            <option value="scheduled">Lên lịch</option>
+            <option value="published">Đăng ngay</option>
+          </select>
+        </div>
+        <div id="scheduleField" class="hidden">
+          <label class="text-sm font-medium block mb-1">Thời gian lên lịch</label>
+          <input id="scheduledAt" type="datetime-local" class="input w-full px-3 py-2.5" />
+        </div>
+
+        <button type="submit" id="submitPostBtn" class="btn-primary w-full py-2.5 font-medium">Lưu bài đăng</button>
+      </form>
+    </div>
+
+    <!-- Posts list -->
+    <div class="lg:col-span-3 card p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-display font-semibold">Danh sách bài đăng</h3>
+        <select id="filterStatus" class="input px-3 py-1.5 text-sm">
+          <option value="">Tất cả</option>
+          <option value="draft">Nháp</option>
+          <option value="scheduled">Lên lịch</option>
+          <option value="published">Đã đăng</option>
+        </select>
+      </div>
+      <div id="postsList" class="space-y-3"></div>
+    </div>
+  </div>
+</template>
+
+<script>
+document.getElementById('mainContent').innerHTML = document.getElementById('mainTpl').innerHTML;
+
+const PLATFORMS = ['facebook','tiktok','zalo','instagram','messenger'];
+document.getElementById('platformChecks').innerHTML = PLATFORMS.map(p => `
+  <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--border)] cursor-pointer text-sm">
+    <input type="checkbox" value="${p}" class="platform-check" /> <span class="capitalize">${p}</span>
+  </label>`).join('');
+refreshIcons();
+
+document.getElementById('postType').addEventListener('change', (e) => {
+  const type = e.target.value;
+  document.getElementById('linkField').classList.toggle('hidden', type !== 'link');
+  document.getElementById('mediaField').classList.toggle('hidden', !['text_images','text_videos','text_media'].includes(type));
+});
+
+document.getElementById('status').addEventListener('change', (e) => {
+  document.getElementById('scheduleField').classList.toggle('hidden', e.target.value !== 'scheduled');
+});
+
+document.getElementById('postForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('submitPostBtn');
+  btn.disabled = true; btn.textContent = 'Đang lưu...';
+
+  try {
+    const fd = new FormData();
+    fd.append('type', document.getElementById('postType').value);
+    fd.append('title', document.getElementById('title').value);
+    fd.append('content', document.getElementById('content').value);
+    fd.append('linkUrl', document.getElementById('linkUrl').value);
+    fd.append('hashtags', document.getElementById('hashtags').value);
+    fd.append('status', document.getElementById('status').value);
+    fd.append('scheduledAt', document.getElementById('scheduledAt').value);
+    const platforms = [...document.querySelectorAll('.platform-check:checked')].map(c => c.value).join(',');
+    fd.append('platforms', platforms);
+
+    const files = document.getElementById('mediaFiles').files;
+    for (const f of files) fd.append('media', f);
+
+    await api.post('/posts', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+    document.getElementById('postForm').reset();
+    loadPosts();
+  } catch (err) {
+    alert(err.response?.data?.message || 'Có lỗi khi tạo bài đăng');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Lưu bài đăng';
+  }
+});
+
+function statusBadge(status) {
+  const map = { draft: 'badge-neutral', scheduled: 'badge-warn', published: 'badge-success', failed: 'badge-danger' };
+  return `<span class="badge ${map[status] || 'badge-neutral'}">${status}</span>`;
+}
+
+async function loadPosts() {
+  const status = document.getElementById('filterStatus').value;
+  const { data } = await api.get('/posts', { params: { status } });
+  document.getElementById('postsList').innerHTML = data.data.map(p => `
+    <div class="border border-[var(--border)] rounded-xl p-3">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <div class="font-medium truncate">${p.title || '(không tiêu đề)'}</div>
+          <div class="text-sm text-muted truncate">${p.content || ''}</div>
+          <div class="flex gap-1 flex-wrap mt-2">
+            ${(p.platforms||'').split(',').filter(Boolean).map(pl => `<span class="badge badge-neutral capitalize">${pl}</span>`).join('')}
+          </div>
+        </div>
+        <div class="text-right shrink-0">
+          ${statusBadge(p.status)}
+          <div class="text-xs text-muted mt-1">${p.views||0} views</div>
+        </div>
+      </div>
+      <div class="flex gap-2 mt-3">
+        ${p.status !== 'published' ? `<button onclick="publishPost('${p.id}')" class="btn-primary text-xs px-3 py-1.5">Đăng ngay</button>` : ''}
+        <button onclick="deletePost('${p.id}')" class="btn-ghost text-xs px-3 py-1.5">Xóa</button>
+      </div>
+    </div>`).join('') || '<p class="text-muted text-sm">Chưa có bài đăng nào</p>';
+}
+
+async function publishPost(id) {
+  await api.post(`/posts/${id}/publish`);
+  loadPosts();
+}
+async function deletePost(id) {
+  if (!confirm('Xóa bài đăng này?')) return;
+  await api.delete(`/posts/${id}`);
+  loadPosts();
+}
+
+document.getElementById('filterStatus').addEventListener('change', loadPosts);
+loadPosts();
+</script>
+</body>
+</html>
